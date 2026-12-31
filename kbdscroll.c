@@ -126,7 +126,7 @@ static const struct {
 	const char *help;
 } opts[] = {
 { "pad",	    O_STR, &o_pad,	   "touch surface: device path, name glob, or auto" },
-{ "screen",	    O_STR, &o_screen,	   "touchscreen to inject into: path, name glob, auto, or uinput" },
+{ "screen",	    O_STR, &o_screen,	   "touchscreen to inject into: path, name glob, or several comma separated (the first one there), auto, or uinput" },
 { "keys",	    O_STR, &o_keys,	   "keyboards to watch, comma separated: paths, name globs, auto, or none" },
 { "arrows",	    O_STR, &o_arrows,	   "device to send arrow keys through: path, name glob, auto, uinput, or none" },
 { "screen-size",    O_STR, &o_screen_size, "WxH override for the injected coordinate space (default: the screen's own)" },
@@ -509,6 +509,19 @@ static struct indev *find(const char *spec, int want_pointer)
 		if (matches(&devs[i], spec))
 			return &devs[i];
 	return NULL;
+}
+
+/* The first match in a comma separated list: a part that differs between phones
+ * of one model, like a second-source touchscreen, has a name for each. */
+static struct indev *find_any(const char *specs, int want_pointer)
+{
+	char buf[256], *p, *save = NULL;
+	struct indev *d = NULL;
+
+	snprintf(buf, sizeof buf, "%s", specs);
+	for (p = strtok_r(buf, ",", &save); p && !d; p = strtok_r(NULL, ",", &save))
+		d = find(trim(p), want_pointer);
+	return d;
 }
 
 /* -------------------------------------------------------------- the devices */
@@ -1229,7 +1242,7 @@ int main(int argc, char **argv)
 	/* Which devices, and what for. */
 	enumerate();
 	if (strcmp(o_screen, "auto") && strcmp(o_screen, "uinput")) {
-		if (!(scr = find(o_screen, 1)))
+		if (!(scr = find_any(o_screen, 1)))
 			note("kbdscroll: no touchscreen matching \"%s\"\n", o_screen);
 	} else {
 		for (int i = 0; i < ndevs; i++) {

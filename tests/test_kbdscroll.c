@@ -949,8 +949,42 @@ static void test_vertical_keeps_slop(void)
 	CHECK(slide_axis(35, 35) == 0);
 }
 
+/* A KEY2 has one of two touchscreens; the profile names both. */
+static void key2(const char *screen)
+{
+	const char *names[] = { "qpnp_pon", "touch_keypad", "stmpe_keypad", screen };
+
+	memset(devs, 0, sizeof devs);
+	ndevs = 4;
+	for (int i = 0; i < ndevs; i++) {
+		snprintf(devs[i].name, sizeof devs[i].name, "%s", names[i]);
+		snprintf(devs[i].path, sizeof devs[i].path, "/dev/input/event%d", i);
+	}
+	devs[1].mt = devs[3].mt = 1;
+	devs[2].has_keys = 1;
+}
+
+static void test_find_any(void)
+{
+	const char *both = "synaptics_dsx_2, fts_input_device_B";
+
+	key2("synaptics_dsx_2");
+	CHECK(find_any(both, 1) == &devs[3]);
+	CHECK(find_any("synaptics_dsx_2", 1) == &devs[3]);
+	CHECK(find_any("fts_input_device_B", 1) == NULL);
+	key2("fts_input_device_B");
+	CHECK(find_any(both, 1) == &devs[3]);
+	CHECK(find_any("/dev/input/event9,/dev/input/event3", 1) == &devs[3]);
+	key2("something_else");
+	CHECK(find_any(both, 1) == NULL);
+	/* The order of the list decides, not that of the devices. */
+	CHECK(find_any("something_else, touch_keypad", 1) == &devs[3]);
+	ndevs = 0;
+}
+
 int main(void)
 {
+	test_find_any();
 	test_pad_typea_lift();
 	test_pad_typea_two_contacts();
 	test_pad_typea_new_id();
